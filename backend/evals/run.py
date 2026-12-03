@@ -233,7 +233,9 @@ async def run_once(q: dict, run_idx: int, recorder: UsageRecorder, judge_model: 
 
 
 async def main_async(args):
-    from agents.planner import MODEL as GENERATOR_MODEL
+    from agents.openrouter import model
+
+    GENERATOR_MODEL = model()
 
     questions = yaml.safe_load((EVALS_DIR / "questions.yaml").read_text(encoding="utf-8"))
     if args.only:

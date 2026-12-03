@@ -1,7 +1,7 @@
 [![CI](https://github.com/Paul-Orlando/web-research-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/Paul-Orlando/web-research-hub/actions/workflows/ci.yml)
 
 # Web Research Hub
-### Next.js · FastAPI · OpenRouter · Gemini 2.5 Flash · Exa AI · MCP
+### Next.js · FastAPI · OpenRouter · Gemini 3.8 Flash · Exa AI · MCP
 
 A hierarchical, three-agent web research pipeline that decomposes
 a research question into parallel search subtasks, executes them
@@ -50,7 +50,7 @@ FastAPI Orchestrator
         │
 ┌─────────────────────────────────────────┐
 │   1. SEARCH PLANNER                     │
-│   OpenRouter — google/gemini-2.5-flash  │
+│   OpenRouter — google/gemini-3.8-flash  │
 │                                          │
 │   Decomposes query into N subtasks      │
 │   (count driven by search depth):       │
@@ -90,7 +90,7 @@ FastAPI Orchestrator
                ↓
 ┌─────────────────────────────────────────┐
 │   3. AI SUMMARIZER                      │
-│   OpenRouter — google/gemini-2.5-flash  │
+│   OpenRouter — google/gemini-3.8-flash  │
 │                                          │
 │   Categorizes results under headers     │
 │   Summarizes per category               │
@@ -184,7 +184,7 @@ per-subtask result count.
 **Single model family via OpenRouter**
 The n8n prototype split work across Gemini 2.5 Flash (planning,
 orchestration) and GPT-4.1 (synthesis only). This rebuild
-simplifies to Gemini 2.5 Flash across all LLM calls via
+simplifies to one Gemini Flash model (now 3.8) across all LLM calls via
 OpenRouter. If synthesis quality is ever noticeably weaker,
 the Summarizer model can be swapped back via a one-line change
 in `summarizer.py`.
@@ -227,7 +227,7 @@ MCP server is a separate deployable service at
 |---|---|
 | Frontend | Next.js + shadcn/ui + Tailwind CSS |
 | Backend | Python FastAPI |
-| LLM Provider | OpenRouter (google/gemini-2.5-flash) |
+| LLM Provider | OpenRouter (google/gemini-3.8-flash, override with `OPENROUTER_MODEL`) |
 | Search | Exa AI (via Web Research Hub MCP Server) |
 | MCP Server | Web Research Hub MCP Server (Streamable HTTP) |
 | Streaming | SSE (Server-Sent Events) |
@@ -244,9 +244,9 @@ MCP server is a separate deployable service at
 
 | Agent | Model | Role |
 |---|---|---|
-| Search Planner | google/gemini-2.5-flash | Decomposes query into N subtasks based on search depth |
+| Search Planner | google/gemini-3.8-flash | Decomposes query into N subtasks based on search depth |
 | Search Orchestrator | — (pure Python) | Routes each subtask to the MCP Server via Streamable HTTP |
-| AI Summarizer | google/gemini-2.5-flash | Categorizes and summarizes; cites numbered source IDs, never URLs |
+| AI Summarizer | google/gemini-3.8-flash | Categorizes and summarizes; cites numbered source IDs, never URLs |
 | Citation Guard | — (pure Python) | Maps source IDs to real links; retries or removes invalid citations |
 
 ---
@@ -437,6 +437,7 @@ eval caught.
 | Variable | Required | Description |
 |---|---|---|
 | `OPENROUTER_API_KEY` | ✅ | OpenRouter API key for all LLM calls |
+| `OPENROUTER_MODEL` | | OpenRouter model ID (default `google/gemini-3.8-flash`). A startup warning is logged if it is not in OpenRouter's model list |
 | `MCP_SERVER_URL` | ✅ | URL of the Web Research Hub MCP Server |
 | `MCP_API_KEY` | ✅ | Auth key for the MCP Server — must match the key set on the MCP server |
 | `CORS_ORIGIN_REGEX` | optional | Default: `https://.*\.vercel\.app` |

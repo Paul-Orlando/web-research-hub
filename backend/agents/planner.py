@@ -1,12 +1,8 @@
-import os
 import json
-import httpx
 from datetime import datetime, timezone
 
+from agents.openrouter import chat
 from models.schemas import SearchPlannerOutput, DepthMode
-
-OPENROUTER_BASE = "https://openrouter.ai/api/v1"
-MODEL = "google/gemini-2.5-flash"
 
 _SUBTASK_COUNT = {
     DepthMode.quick: "2",
@@ -63,7 +59,6 @@ async def run_planner(
     depth_mode: DepthMode,
     history: list[dict],
 ) -> SearchPlannerOutput:
-    api_key = os.environ["OPENROUTER_API_KEY"]
     current_datetime = datetime.now(timezone.utc).isoformat()
 
     system_prompt = _SYSTEM_PROMPT.format(
@@ -83,24 +78,16 @@ async def run_planner(
             + f"\n\nFollow-up question: {query}"
         )
 
-    async with httpx.AsyncClient(timeout=60.0) as client:
-        response = await client.post(
-            f"{OPENROUTER_BASE}/chat/completions",
-            json={
-                "model": MODEL,
-                "messages": [
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": user_message},
-                ],
-                "response_format": {"type": "json_object"},
-            },
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-        )
-        response.raise_for_status()
-        data = response.json()
+    data = await chat(
+        {
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_message},
+            ],
+            "response_format": {"type": "json_object"},
+        },
+        timeout=60.0,
+    )
 
     content = data["choices"][0]["message"]["content"]
     parsed = json.loads(_strip_fences(content))

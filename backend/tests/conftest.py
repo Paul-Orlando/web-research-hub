@@ -7,6 +7,7 @@ os.environ["OPENROUTER_API_KEY"] = "test-openrouter-key"
 os.environ["MCP_SERVER_URL"] = "http://mcp.test"
 os.environ["MCP_API_KEY"] = "test-key"
 os.environ["EXA_API_KEY"] = "test-exa-key"
+os.environ["OPENROUTER_MODEL"] = "test/model"
 
 import httpx
 import pytest

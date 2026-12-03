@@ -3,12 +3,13 @@ import io
 import json
 import os
 import re
+from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 import httpx
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(encoding="utf-8-sig")  # tolerate a BOM in .env
 
 MCP_SERVER_URL = os.getenv("MCP_SERVER_URL")
 
@@ -18,13 +19,22 @@ from fastapi.responses import Response
 from sse_starlette.sse import EventSourceResponse
 
 from agents.citation_guard import LINK_RE, summarize_with_guard
+from agents.openrouter import warn_if_model_unavailable
 from agents.orchestrator import run_subtask
 from agents.planner import run_planner
 from agents.summarizer import run_summarizer
 from models.schemas import DepthMode, ResearchRequest
 from session_store import session_store
 
-app = FastAPI(title="Web Research Agent")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await warn_if_model_unavailable()
+    yield
+
+
+app = FastAPI(title="Web Research Agent", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

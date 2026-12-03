@@ -1,13 +1,8 @@
-import os
 from typing import Optional
 
-import httpx
-
 from agents.citation_guard import number_sources, source_domain
+from agents.openrouter import chat
 from models.schemas import SearchResult
-
-OPENROUTER_BASE = "https://openrouter.ai/api/v1"
-MODEL = "google/gemini-2.5-flash"
 
 _SYSTEM_PROMPT = """\
 Your task is to create a one-page report of the provided search results. I want to share this with my team.
@@ -39,8 +34,6 @@ async def run_summarizer(
     history: list[dict],
     correction: Optional[str] = None,
 ) -> str:
-    api_key = os.environ["OPENROUTER_API_KEY"]
-
     # Sources are numbered and sent without URLs: the model cites IDs, and the
     # citation guard maps them back to links.
     results_text = "\n\n".join(
@@ -59,22 +52,14 @@ async def run_summarizer(
     if correction:
         user_message += "\n\n" + correction
 
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        response = await client.post(
-            f"{OPENROUTER_BASE}/chat/completions",
-            json={
-                "model": MODEL,
-                "messages": [
-                    {"role": "system", "content": _SYSTEM_PROMPT},
-                    {"role": "user", "content": user_message},
-                ],
-            },
-            headers={
-                "Authorization": f"Bearer {api_key}",
-                "Content-Type": "application/json",
-            },
-        )
-        response.raise_for_status()
-        data = response.json()
+    data = await chat(
+        {
+            "messages": [
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": user_message},
+            ],
+        },
+        timeout=120.0,
+    )
 
     return data["choices"][0]["message"]["content"]
