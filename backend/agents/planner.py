@@ -10,6 +10,14 @@ _SUBTASK_COUNT = {
     DepthMode.deep: "5 to 6",
 }
 
+# Hard cap on what the model returns, so one search never makes more than
+# 2 x this many MCP calls (initialize + web_search per subtask).
+MAX_SUBTASKS = {
+    DepthMode.quick: 2,
+    DepthMode.standard: 4,
+    DepthMode.deep: 6,
+}
+
 _SYSTEM_PROMPT = """\
 You are an expert research planner. Your task is to break down a complex research query into specific search subtasks, each focusing on a different aspect or source type.
 
@@ -91,4 +99,6 @@ async def run_planner(
 
     content = data["choices"][0]["message"]["content"]
     parsed = json.loads(_strip_fences(content))
-    return SearchPlannerOutput(**parsed)
+    plan = SearchPlannerOutput(**parsed)
+    plan.subtasks = plan.subtasks[: MAX_SUBTASKS[depth_mode]]
+    return plan

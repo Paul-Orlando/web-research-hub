@@ -64,6 +64,15 @@ async def test_subtask_count_matches_depth(respx_mock, depth, requested, reply_c
         assert len(plan.subtasks) == n
 
 
+@pytest.mark.parametrize(("depth", "cap"), [(DepthMode.quick, 2), (DepthMode.standard, 4), (DepthMode.deep, 6)])
+async def test_extra_subtasks_are_dropped(respx_mock, depth, cap):
+    respx_mock.post(OPENROUTER_URL).mock(return_value=openrouter_reply({"subtasks": subtask_dicts(9)}))
+
+    plan = await run_planner("AI chips", depth, [])
+
+    assert [s.id for s in plan.subtasks] == [f"subtask_{i}" for i in range(1, cap + 1)]
+
+
 async def test_prompt_uses_current_date_and_forbids_future_dates(respx_mock):
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%S.000Z")

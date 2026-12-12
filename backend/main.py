@@ -15,7 +15,7 @@ MCP_SERVER_URL = os.getenv("MCP_SERVER_URL")
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from sse_starlette.sse import EventSourceResponse
 
 from agents.citation_guard import LINK_RE, summarize_with_guard
@@ -24,8 +24,12 @@ from agents.orchestrator import run_subtask
 from agents.planner import run_planner
 from agents.summarizer import run_summarizer
 from models.schemas import DepthMode, ResearchRequest
+from rate_limit import SearchRateLimiter
 from session_store import session_store
 
+# Searches per visitor per hour. 0 (the default) turns the limit off, so a
+# self-hosted copy is unlimited; the live demo sets DEMO_SEARCH_LIMIT=3.
+search_limiter = SearchRateLimiter(limit=int(os.getenv("DEMO_SEARCH_LIMIT", "0")))
 
 
 @asynccontextmanager
@@ -174,6 +178,26 @@ async def health():
 
 @app.post("/research")
 async def research(request: ResearchRequest):
+    # One accepted request = one search, whatever the depth. The visitor ID
+    # outlives the Clear button (which only rotates session_id).
+    visitor = request.visitor_id or request.session_id
+    allowed, retry_after = search_limiter.check(visitor)
+    if not allowed:
+        limit = search_limiter.limit
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+            content={
+                "error": "rate_limited",
+                "detail": (
+                    f"You've used your {limit} demo searches this hour. "
+                    "Try again later or run it yourself with your own keys."
+                ),
+                "limit": limit,
+                "retry_after": retry_after,
+            },
+        )
+
     async def event_stream():
         session = session_store.get_or_create(request.session_id)
         history = session["history"]

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 from enum import Enum
 
@@ -36,6 +36,8 @@ class ResearchRequest(BaseModel):
     query: str
     depth_mode: DepthMode = DepthMode.standard
     session_id: str
+    # Stable per-browser ID for the demo search limit; falls back to session_id.
+    visitor_id: Optional[str] = Field(default=None, max_length=128)
 
 
 class SourceEntry(BaseModel):

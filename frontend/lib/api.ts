@@ -63,10 +63,22 @@ export type SSECallbacks = {
 
 // ── stream ────────────────────────────────────────────────────────────────────
 
+export const RATE_LIMIT_MESSAGE =
+  "You've used your 3 demo searches this hour. Try again later or run it yourself with your own keys.";
+
+/** Thrown when the demo's per-visitor search limit is used up (HTTP 429). */
+export class RateLimitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RateLimitError";
+  }
+}
+
 export async function startResearch(
   query: string,
   depthMode: DepthMode,
   sessionId: string,
+  visitorId: string,
   callbacks: SSECallbacks,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -81,10 +93,15 @@ export async function startResearch(
       query,
       depth_mode: depthMode,
       session_id: sessionId,
+      visitor_id: visitorId,
     }),
     signal,
   });
 
+  if (response.status === 429) {
+    const body = await response.json().catch(() => null);
+    throw new RateLimitError(body?.detail || RATE_LIMIT_MESSAGE);
+  }
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   if (!response.body) throw new Error("No response body");
 

@@ -3,7 +3,7 @@
 Measures how well the planner → orchestrator → summarizer pipeline grounds its
 reports in the sources it actually retrieved. The pipeline is called
 in-process (not through the HTTP API) against a **local** MCP server, so the
-eval never touches the deployed demo server and its 10 requests/hour limit.
+eval never touches the deployed demo server or its rate limits.
 
 Evals are run by hand and never in CI.
 
@@ -26,8 +26,8 @@ MCP_API_KEY=...          # any secret; must match backend/.env (step 2)
 RATE_LIMIT_MAX=10000     # each search makes 2 requests; a full eval makes ~200
 ```
 
-Set `RATE_LIMIT_MAX` **only in this local `.env`**, never in Railway: the
-deployed demo server keeps its default of 10 requests/hour. Then start it:
+Set `RATE_LIMIT_MAX=10000` **only in this local `.env`**, never in Railway:
+the deployed demo server uses a much lower value. Then start it:
 
 ```bash
 uvicorn main:app --port 8001

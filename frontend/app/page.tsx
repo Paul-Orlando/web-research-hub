@@ -13,8 +13,22 @@ import {
   startResearch,
   deleteSession,
   DepthMode,
+  RateLimitError,
   SourceEntry,
 } from "@/lib/api";
+
+const REPO_URL = "https://github.com/Paul-Orlando/web-research-hub";
+
+// Identifies this browser for the demo's per-visitor search limit. Unlike the
+// session ID, Clear does not replace it.
+function getOrCreateVisitorId(): string {
+  if (typeof window === "undefined") return "";
+  const stored = localStorage.getItem("research_visitor_id");
+  if (stored) return stored;
+  const id = crypto.randomUUID();
+  localStorage.setItem("research_visitor_id", id);
+  return id;
+}
 
 function getOrCreateSessionId(): string {
   if (typeof window === "undefined") return "";
@@ -51,6 +65,7 @@ export default function Home() {
   const [currentReport, setCurrentReport] = useState("");
   const [currentQuery, setCurrentQuery] = useState("");
   const [streamError, setStreamError] = useState("");
+  const [rateLimitMessage, setRateLimitMessage] = useState("");
 
   const [conversationHistory, setConversationHistory] = useState<HistoryItem[]>([]);
 
@@ -80,6 +95,7 @@ export default function Home() {
       setStage(null);
       setStageMessage("");
       setStreamError("");
+      setRateLimitMessage("");
 
       const ac = new AbortController();
       abortRef.current = ac;
@@ -89,6 +105,7 @@ export default function Home() {
           query,
           depthMode,
           sessionId,
+          getOrCreateVisitorId(),
           {
             onStage: (e) => {
               setStage(e.stage);
@@ -136,7 +153,9 @@ export default function Home() {
           ac.signal
         );
       } catch (err: unknown) {
-        if (err instanceof Error && err.name !== "AbortError") {
+        if (err instanceof RateLimitError) {
+          setRateLimitMessage(err.message);
+        } else if (err instanceof Error && err.name !== "AbortError") {
           console.error(err);
           setStreamError(err.message);
         }
@@ -162,6 +181,8 @@ export default function Home() {
     setConversationHistory([]);
     setStage(null);
     setStageMessage("");
+    setStreamError("");
+    setRateLimitMessage("");
     setIsStreaming(false);
   }, [sessionId]);
 
@@ -241,6 +262,15 @@ export default function Home() {
               {streamError && (
                 <div className="rounded-md border border-destructive/50 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                   <strong>Error:</strong> {streamError}
+                </div>
+              )}
+
+              {rateLimitMessage && (
+                <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm dark:text-amber-200 text-amber-900">
+                  {rateLimitMessage}{" "}
+                  <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                    Self-hosting guide
+                  </a>
                 </div>
               )}
 

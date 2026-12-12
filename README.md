@@ -15,6 +15,10 @@ progress tracking, and export to PDF, DOCX, and Markdown.
 
 **[Try it live → web-research-hub.vercel.app](https://web-research-hub.vercel.app/)**
 
+The demo gives each visitor 3 searches per hour at any depth. To run
+more, [self-host it](#quick-start) with your own API keys. Self-hosted
+copies have no limit.
+
 ---
 
 ## What It Does
@@ -266,7 +270,7 @@ MCP server is a separate deployable service at
 | Method | Path | Description |
 |---|---|---|
 | `GET` | `/health` | Status check |
-| `POST` | `/research` | SSE stream — query, depth_mode, session_id |
+| `POST` | `/research` | SSE stream — query, depth_mode, session_id, visitor_id (optional). 429 once a visitor reaches `DEMO_SEARCH_LIMIT` |
 | `GET` | `/session/{session_id}/sources` | Structured source list |
 | `GET` | `/session/{session_id}/history` | Prior queries in this session |
 | `GET` | `/download-report/{session_id}/{format}` | Export: md, pdf, docx |
@@ -394,10 +398,11 @@ an LLM judge checking whether cited sources support the claims. Setup,
 metric definitions and the full per-question table are in
 [`backend/evals/README.md`](backend/evals/README.md).
 
-Each eval is 45 pipeline runs (Gemini 2.5 Flash, judge GPT-4.1 mini). Three
-configurations so far: no guard; guard v2, a server-side check of every
-visible URL with one retry and removal of anything still invented; and ID
-citations, where the summarizer cites numbered sources and the backend maps
+Each eval is 45 pipeline runs on Gemini 2.5 Flash, before OpenRouter
+retired it (judge GPT-4.1 mini). The app now runs on Gemini 3.8 Flash and
+hasn't been re-evaluated yet. Three configurations so far: no guard; guard
+v2, a server-side check of every visible URL with one retry and removal of
+anything still invented; and ID citations, where the summarizer cites numbered sources and the backend maps
 them to links (see
 [Citations are verified in code](#key-design-decisions)):
 
@@ -441,6 +446,7 @@ eval caught.
 | `MCP_SERVER_URL` | ✅ | URL of the Web Research Hub MCP Server |
 | `MCP_API_KEY` | ✅ | Auth key for the MCP Server — must match the key set on the MCP server |
 | `CORS_ORIGIN_REGEX` | optional | Default: `https://.*\.vercel\.app` |
+| `DEMO_SEARCH_LIMIT` | optional | Searches per visitor per hour. Default `0` (no limit); the live demo sets `3` |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -459,7 +465,8 @@ eval caught.
 3. Add environment variables:
    `OPENROUTER_API_KEY`, `MCP_SERVER_URL`, `MCP_API_KEY`
 
-   `EXA_API_KEY` is set on the MCP server, not here.
+   `EXA_API_KEY` is set on the MCP server, not here. For a public
+   demo, also set `DEMO_SEARCH_LIMIT=3`.
 4. Procfile already configured:
 ```
 web: uvicorn main:app --host 0.0.0.0 --port $PORT
@@ -534,16 +541,17 @@ All three agent calls route through OpenRouter using a single
 model. There's no automatic fallback if OpenRouter or the
 underlying model is unavailable.
 
-**MCP Server rate limited to 10 requests per IP per hour**
-One search generates approximately 4-5 MCP calls internally
-(MCP handshake + one tool call per subtask), allowing roughly
-2 complete Quick searches per hour on the demo server. Because
-every call comes from the backend, this limit is shared by all
-visitors to the live demo rather than applied per visitor. For
-unrestricted use, self-host the MCP server with your own API
-keys — see
+**Live demo limited to 3 searches per visitor per hour**
+The backend counts each research request as one search,
+whatever the depth, and limits each visitor to 3 in a sliding
+one-hour window. A visitor is identified by a random ID kept in
+the browser's local storage. Clear doesn't reset it, but another
+browser or a private window counts as a new visitor. The count
+is kept in memory, so it also resets when the backend redeploys.
+Self-hosting removes the limit (`DEMO_SEARCH_LIMIT` defaults to
+off). See
 [web-research-hub-mcp-server](https://github.com/Paul-Orlando/web-research-hub-mcp-server)
-for deployment instructions.
+to deploy your own MCP server with your own API keys.
 
 ---
 
@@ -586,8 +594,10 @@ replacing direct Exa API calls in the backend. All web search
 and export operations now route through the MCP server via
 Streamable HTTP, making the tool layer independently reusable
 by any MCP-compatible client. Added API key authentication
-and sliding-window rate limiting (10 requests/IP/hour) to
-the MCP server.
+and a sliding-window per-IP rate limit (`RATE_LIMIT_MAX`) to
+the MCP server. Since every demo call reaches it from the
+backend's IP, the live demo's per-visitor limit was later added
+in the backend instead.
 
 **Phase 4 — Tests, evaluation and citation guard (current)**
 Added a mocked pytest suite and GitHub Actions CI, then a
