@@ -91,6 +91,21 @@ def test_window_resets_after_an_hour(client, clock):
     assert_search_ran(search(client))
 
 
+def test_search_that_fails_server_side_is_given_back(client, pipeline, monkeypatch):  # noqa: F811
+    async def busy_subtask(subtask, depth_mode):
+        raise main.SearchFailed("MCP web_search returned HTTP 429", 429)
+
+    with monkeypatch.context() as m:
+        m.setattr(main, "run_subtask", busy_subtask)
+        for _ in range(5):
+            events = parse_sse(search(client).text)
+            assert events[-1][1]["code"] == "search_busy"
+
+    for _ in range(3):  # the failed searches didn't use up the quota
+        assert_search_ran(search(client))
+    assert search(client).status_code == 429
+
+
 def test_refused_search_does_not_use_up_quota(clock):
     limiter = SearchRateLimiter(limit=3, clock=clock)
     for _ in range(3):

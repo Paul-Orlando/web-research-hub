@@ -65,7 +65,7 @@ export default function Home() {
   const [currentReport, setCurrentReport] = useState("");
   const [currentQuery, setCurrentQuery] = useState("");
   const [streamError, setStreamError] = useState("");
-  const [rateLimitMessage, setRateLimitMessage] = useState("");
+  const [notice, setNotice] = useState("");
 
   const [conversationHistory, setConversationHistory] = useState<HistoryItem[]>([]);
 
@@ -95,7 +95,7 @@ export default function Home() {
       setStage(null);
       setStageMessage("");
       setStreamError("");
-      setRateLimitMessage("");
+      setNotice("");
 
       const ac = new AbortController();
       abortRef.current = ac;
@@ -144,8 +144,9 @@ export default function Home() {
               setStage(null);
             },
             onError: (e) => {
-              console.error("Stream error:", e.message);
-              setStreamError(e.message);
+              console.error("Stream error:", e.code ?? "", e.message);
+              if (e.code) setNotice(e.message);
+              else setStreamError(e.message);
               setIsStreaming(false);
               setStage(null);
             },
@@ -154,7 +155,7 @@ export default function Home() {
         );
       } catch (err: unknown) {
         if (err instanceof RateLimitError) {
-          setRateLimitMessage(err.message);
+          setNotice(err.message);
         } else if (err instanceof Error && err.name !== "AbortError") {
           console.error(err);
           setStreamError(err.message);
@@ -182,7 +183,7 @@ export default function Home() {
     setStage(null);
     setStageMessage("");
     setStreamError("");
-    setRateLimitMessage("");
+    setNotice("");
     setIsStreaming(false);
   }, [sessionId]);
 
@@ -265,9 +266,9 @@ export default function Home() {
                 </div>
               )}
 
-              {rateLimitMessage && (
+              {notice && (
                 <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm dark:text-amber-200 text-amber-900">
-                  {rateLimitMessage}{" "}
+                  {notice}{" "}
                   <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
                     Self-hosting guide
                   </a>

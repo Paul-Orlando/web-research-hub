@@ -125,6 +125,32 @@ def test_research_error_emits_error_event(client, monkeypatch):
     assert events[-1] == ("error", {"message": "planner exploded"})
 
 
+@pytest.mark.parametrize(
+    ("status", "code", "message"),
+    [
+        (429, "search_busy", "The demo is busy right now. Try again in a few minutes."),
+        (401, "search_unavailable", "Web search isn't working right now. Try again in a few minutes."),
+        (None, "search_unavailable", "Web search isn't working right now. Try again in a few minutes."),
+    ],
+)
+def test_failed_search_sends_error_event_not_empty_report(client, pipeline, monkeypatch, status, code, message):
+    async def failing_subtask(subtask, depth_mode):
+        pipeline.setdefault("subtask_order", []).append(subtask.id)
+        if subtask.id == "subtask_1":
+            raise main.SearchFailed("MCP web_search returned HTTP 429", status)
+        return pipeline["results_by_query"][subtask.query]
+
+    monkeypatch.setattr(main, "run_subtask", failing_subtask)
+
+    events = run_research(client)
+
+    assert events[-1] == ("error", {"code": code, "message": message})
+    assert "report" not in [e for e, _ in events]
+    assert "summarizer_results" not in pipeline  # summarizer never ran
+    assert pipeline["subtask_order"] == ["subtask_0", "subtask_1"]  # stopped at the failure
+    assert client.get(f"/session/{SESSION}/history").json() == []
+
+
 def test_source_list_built_from_orchestrator_results(client, pipeline):
     run_research(client)
 

@@ -75,6 +75,7 @@ FastAPI Orchestrator
 │                                          │
 │   numResults scaled by search depth     │
 │   Empty result → entry still included   │
+│   MCP failure → error event, no report  │
 │   Streams subtask_complete events live  │
 └──────────────┬───────────────────────────┘
                ↓
@@ -553,6 +554,23 @@ off). See
 [web-research-hub-mcp-server](https://github.com/Paul-Orlando/web-research-hub-mcp-server)
 to deploy your own MCP server with your own API keys.
 
+The MCP server has its own limits, which don't count visitors.
+Calls with a valid `X-API-Key`, like every call from this
+backend, share one high hourly ceiling for that key
+(`API_KEY_RATE_LIMIT_MAX`). The per-IP limit (`RATE_LIMIT_MAX`)
+only applies to callers without a valid key. Each subtask makes
+2 MCP calls (handshake + search), so a Quick search makes 4 and
+a Deep search up to 12.
+
+**A failed search shows a message, not an empty report**
+If the MCP server refuses or fails a search (a 429, an auth
+error, a timeout), the backend stops the pipeline, logs the MCP
+status code (`[mcp] web_search -> HTTP 429`) and sends an SSE
+error event instead of handing empty results to the summarizer.
+The visitor sees "The demo is busy right now. Try again in a few
+minutes." (or a similar message for other failures), and the
+failed search doesn't count toward their 3.
+
 ---
 
 ## Roadmap
@@ -595,9 +613,11 @@ and export operations now route through the MCP server via
 Streamable HTTP, making the tool layer independently reusable
 by any MCP-compatible client. Added API key authentication
 and a sliding-window per-IP rate limit (`RATE_LIMIT_MAX`) to
-the MCP server. Since every demo call reaches it from the
-backend's IP, the live demo's per-visitor limit was later added
-in the backend instead.
+the MCP server. Every demo call reaches it from the backend's
+IP, so that limit ended up shared by all visitors. The live
+demo's limit later moved to the backend (per visitor), and the
+MCP server now gives callers with a valid API key their own
+higher ceiling.
 
 **Phase 4 — Tests, evaluation and citation guard (current)**
 Added a mocked pytest suite and GitHub Actions CI, then a

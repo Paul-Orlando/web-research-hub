@@ -26,10 +26,14 @@ from agents.summarizer import run_summarizer
 from models.schemas import DepthMode, ResearchRequest
 from rate_limit import SearchRateLimiter
 from session_store import session_store
+from tools.exa_search import SearchFailed
 
 # Searches per visitor per hour. 0 (the default) turns the limit off, so a
 # self-hosted copy is unlimited; the live demo sets DEMO_SEARCH_LIMIT=3.
 search_limiter = SearchRateLimiter(limit=int(os.getenv("DEMO_SEARCH_LIMIT", "0")))
+
+SEARCH_BUSY_MESSAGE = "The demo is busy right now. Try again in a few minutes."
+SEARCH_UNAVAILABLE_MESSAGE = "Web search isn't working right now. Try again in a few minutes."
 
 
 @asynccontextmanager
@@ -161,6 +165,7 @@ async def _mcp_export_report(content: str, fmt: str, title: str) -> bytes:
                 "X-API-Key": os.getenv("MCP_API_KEY"),
             },
         )
+        print(f"[mcp] export_report -> HTTP {response.status_code}", flush=True)
         response.raise_for_status()
         data = response.json()
 
@@ -261,6 +266,14 @@ async def research(request: ResearchRequest):
             yield _sse("report", {"markdown": report_markdown, "guard": guard_stats})
             yield _sse("done", {})
 
+        except SearchFailed as exc:
+            # The visitor did nothing wrong: give the search back.
+            search_limiter.refund(visitor)
+            busy = exc.status == 429
+            yield _sse("error", {
+                "code": "search_busy" if busy else "search_unavailable",
+                "message": SEARCH_BUSY_MESSAGE if busy else SEARCH_UNAVAILABLE_MESSAGE,
+            })
         except Exception as exc:
             yield _sse("error", {"message": str(exc)})
 

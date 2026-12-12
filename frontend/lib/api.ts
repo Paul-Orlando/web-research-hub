@@ -50,6 +50,8 @@ export interface ReportEvent {
 
 export interface ErrorEvent {
   message: string;
+  /** Set when web search failed server-side ("search_busy" for an MCP 429). */
+  code?: "search_busy" | "search_unavailable";
 }
 
 export type SSECallbacks = {

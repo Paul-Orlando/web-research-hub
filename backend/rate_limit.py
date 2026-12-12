@@ -51,3 +51,9 @@ class SearchRateLimiter:
         hits.append(now)
         self._hits[key] = hits
         return True, 0
+
+    def refund(self, key: str) -> None:
+        """Give back the most recent search, e.g. when it failed server-side."""
+        hits = self._hits.get(key)
+        if hits:
+            hits.pop()

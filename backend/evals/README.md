@@ -23,11 +23,11 @@ Its local `.env` needs:
 ```
 EXA_API_KEY=...
 MCP_API_KEY=...          # any secret; must match backend/.env (step 2)
-RATE_LIMIT_MAX=10000     # each search makes 2 requests; a full eval makes ~200
+API_KEY_RATE_LIMIT_MAX=10000   # each search makes 2 requests; a full eval makes ~200
 ```
 
-Set `RATE_LIMIT_MAX=10000` **only in this local `.env`**, never in Railway:
-the deployed demo server uses a much lower value. Then start it:
+Set `API_KEY_RATE_LIMIT_MAX=10000` **only in this local `.env`**, never in
+Railway: the deployed demo server keeps a lower ceiling. Then start it:
 
 ```bash
 uvicorn main:app --port 8001

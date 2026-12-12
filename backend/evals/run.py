@@ -103,11 +103,15 @@ def configure_env(mcp_url: str):
 
 
 async def search_works() -> bool:
-    """One real search through MCP -> Exa. exa_search swallows errors (dead
-    Exa key, MCP 401) into its fallback entry, so a fallback here means broken."""
-    from tools.exa_search import exa_search
+    """One real search through MCP -> Exa. A failure (dead Exa key, MCP 401 or
+    429) raises SearchFailed; a fallback entry for this query also means broken."""
+    from tools.exa_search import SearchFailed, exa_search
 
-    results = await exa_search("Apollo 11 moon landing", None, None, num_results=1)
+    try:
+        results = await exa_search("Apollo 11 moon landing", None, None, num_results=1)
+    except SearchFailed as exc:
+        print(f"Search check failed: {exc}")
+        return False
     return any(r["source"] for r in results)
 
 
